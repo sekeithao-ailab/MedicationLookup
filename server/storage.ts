@@ -1,63 +1,20 @@
-import { type Medication, insertMedicationSchema } from "@shared/schema";
-import { readFileSync } from "fs";
-import { join, dirname } from "path";
-import { fileURLToPath } from "url";
-import { parse } from "csv-parse/sync";
+import { type Medication, type InsertMedication, medications } from "@shared/schema";
+import { db } from "./db";
+import { sql, ilike, or } from "drizzle-orm";
 import { randomUUID } from "crypto";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
 
 export interface IStorage {
   getAllMedications(): Promise<Medication[]>;
   searchMedications(query: string): Promise<Medication[]>;
+  getMedicationById(id: string): Promise<Medication | undefined>;
+  createMedication(medication: InsertMedication): Promise<Medication>;
+  updateMedication(id: string, medication: Partial<InsertMedication>): Promise<Medication | undefined>;
+  deleteMedication(id: string): Promise<boolean>;
 }
 
-export class MemStorage implements IStorage {
-  private medications: Medication[];
-
-  constructor() {
-    this.medications = [];
-    this.loadMedications();
-  }
-
-  private loadMedications() {
-    try {
-      const csvPath = join(__dirname, "medications.csv");
-      const csvContent = readFileSync(csvPath, "utf-8");
-      const records = parse(csvContent, {
-        columns: true,
-        skip_empty_lines: true,
-      });
-
-      this.medications = records.map((record: any) => {
-        const brandNamesArray = record.brandNames
-          .split(",")
-          .map((name: string) => name.trim())
-          .filter((name: string) => name.length > 0);
-
-        const validatedData = insertMedicationSchema.parse({
-          genericName: record.genericName,
-          brandNames: brandNamesArray,
-          primaryUse: record.primaryUse,
-          howToTake: record.howToTake,
-          warnings: record.warnings,
-          commonSideEffects: record.commonSideEffects,
-        });
-
-        return {
-          id: randomUUID(),
-          ...validatedData,
-        };
-      });
-    } catch (error) {
-      console.error("Error loading medications:", error);
-      this.medications = [];
-    }
-  }
-
+export class DbStorage implements IStorage {
   async getAllMedications(): Promise<Medication[]> {
-    return this.medications;
+    return await db.select().from(medications);
   }
 
   async searchMedications(query: string): Promise<Medication[]> {
@@ -65,15 +22,64 @@ export class MemStorage implements IStorage {
       return [];
     }
 
-    const searchTerm = query.toLowerCase().trim();
-    return this.medications.filter((med) => {
-      const genericNameMatch = med.genericName.toLowerCase().includes(searchTerm);
-      const brandNamesMatch = med.brandNames.some((brand) =>
-        brand.toLowerCase().includes(searchTerm)
+    const searchTerm = `%${query.toLowerCase().trim()}%`;
+    
+    const results = await db
+      .select()
+      .from(medications)
+      .where(
+        or(
+          ilike(medications.genericName, searchTerm),
+          sql`EXISTS (
+            SELECT 1 FROM unnest(${medications.brandNames}) AS brand_name
+            WHERE LOWER(brand_name) LIKE ${searchTerm}
+          )`
+        )
       );
-      return genericNameMatch || brandNamesMatch;
-    });
+
+    return results;
+  }
+
+  async getMedicationById(id: string): Promise<Medication | undefined> {
+    const result = await db
+      .select()
+      .from(medications)
+      .where(sql`${medications.id} = ${id}`)
+      .limit(1);
+    
+    return result[0];
+  }
+
+  async createMedication(medication: InsertMedication): Promise<Medication> {
+    const result = await db
+      .insert(medications)
+      .values({
+        id: randomUUID(),
+        ...medication,
+      })
+      .returning();
+    
+    return result[0];
+  }
+
+  async updateMedication(id: string, medication: Partial<InsertMedication>): Promise<Medication | undefined> {
+    const result = await db
+      .update(medications)
+      .set(medication)
+      .where(sql`${medications.id} = ${id}`)
+      .returning();
+    
+    return result[0];
+  }
+
+  async deleteMedication(id: string): Promise<boolean> {
+    const result = await db
+      .delete(medications)
+      .where(sql`${medications.id} = ${id}`)
+      .returning();
+    
+    return result.length > 0;
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DbStorage();

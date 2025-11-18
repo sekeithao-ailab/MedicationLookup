@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Search, AlertCircle, AlertTriangle } from "lucide-react";
 import type { Medication } from "@shared/schema";
+import { Link } from "wouter";
 
 export default function Home() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -68,13 +69,18 @@ export default function Home() {
       <div className="mx-auto max-w-3xl px-5 py-8 md:px-8 md:py-12">
         {!selectedMedication ? (
           <>
-            <div className="mb-8 text-center">
-              <h1 className="mb-3 text-[32px] font-bold leading-tight text-primary" data-testid="text-page-title">
-                Hope Street Health - Medication Lookup
-              </h1>
-              <p className="text-base text-foreground md:text-lg">
-                Find information about your medications
-              </p>
+            <div className="mb-6 flex items-start justify-between gap-4">
+              <div className="text-center flex-1">
+                <h1 className="mb-3 text-[32px] font-bold leading-tight text-primary" data-testid="text-page-title">
+                  Hope Street Health - Medication Lookup
+                </h1>
+                <p className="text-base text-foreground md:text-lg">
+                  Find information about your medications
+                </p>
+              </div>
+              <Link href="/admin" data-testid="link-admin">
+                <Button variant="outline" size="sm">Admin</Button>
+              </Link>
             </div>
 
             <Card className="mb-6 p-6 shadow-md">
