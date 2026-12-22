@@ -43,3 +43,9 @@ npm run dev
 | Variable | Purpose |
 |---|---|
 | `DATABASE_URL` | PostgreSQL connection string |
+
+## About
+
+Built by Sekeitha Osborne.
+
+[LinkedIn](https://www.linkedin.com/in/sekeitha-osborne-ab43ab45/) | [More projects](https://github.com/sekeithao-ailab)
